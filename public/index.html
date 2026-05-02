@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Морской Бой - Классика</title>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+  <script src="http://localhost:3005/socket.io/socket.io.js"></script>
+  <style>
+    :root {
+      --bg-color: #f4f7fb;
+      --panel-bg: #ffffff;
+      --grid-line: rgba(0, 0, 128, 0.15);
+      --accent-color: #000080; /* Pen blue */
+      --text-main: #222222;
+      --danger: #d32f2f; /* Red pen */
+      --success: #2e7d32;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Roboto', sans-serif;
+      background-color: var(--bg-color);
+      /* Graph paper background */
+      background-image: 
+        linear-gradient(var(--grid-line) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+      background-size: 20px 20px;
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    header {
+      padding: 15px;
+      text-align: center;
+      background: rgba(255, 255, 255, 0.9);
+      border-bottom: 2px solid var(--accent-color);
+      box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+    }
+
+    h1 {
+      font-family: 'Caveat', cursive;
+      font-size: 2.5rem;
+      color: var(--accent-color);
+      letter-spacing: 2px;
+      margin: 0;
+    }
+
+    .container {
+      display: flex;
+      gap: 20px;
+      padding: 20px;
+      max-width: 1300px;
+      margin: 0 auto;
+      flex: 1;
+      width: 100%;
+    }
+
+    .sidebar {
+      flex: 0 0 320px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .panel {
+      background: var(--panel-bg);
+      border: 2px solid var(--accent-color);
+      border-radius: 6px;
+      padding: 20px;
+      box-shadow: 4px 4px 0 rgba(0, 0, 128, 0.15);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .main-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    h2 {
+      font-family: 'Caveat', cursive;
+      font-size: 1.8rem;
+      margin-bottom: 15px;
+      color: var(--accent-color);
+      border-bottom: 1px dashed var(--accent-color);
+      padding-bottom: 5px;
+    }
+
+    .control-group {
+      background: #fdfdfd;
+      padding: 15px;
+      border-radius: 4px;
+      border: 1px solid var(--grid-line);
+      margin-bottom: 15px;
+    }
+
+    input, select {
+      background: #fff;
+      border: 1px solid var(--accent-color);
+      color: var(--accent-color);
+      padding: 8px 12px;
+      border-radius: 4px;
+      font-family: 'Roboto', sans-serif;
+      font-size: 1rem;
+      outline: none;
+      width: 100%;
+    }
+
+    .btn-row { display: flex; gap: 10px; }
+    
+    button {
+      background: #fff;
+      border: 2px solid var(--accent-color);
+      color: var(--accent-color);
+      padding: 8px 12px;
+      font-family: 'Roboto', sans-serif;
+      font-weight: bold;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      width: 100%;
+      box-shadow: 2px 2px 0 rgba(0,0,128,0.2);
+    }
+    button:hover { 
+      background: #eef4fb; 
+      transform: translate(2px, 2px);
+      box-shadow: none;
+    }
+
+    .fire-btn { border-color: var(--danger); color: var(--danger); box-shadow: 2px 2px 0 rgba(211,47,47,0.2); }
+    .fire-btn:hover { background: #ffebee; box-shadow: none; }
+
+    /* Battle Grids */
+    .boards-container {
+      display: flex;
+      gap: 40px;
+      margin-top: 10px;
+      justify-content: center;
+      width: 100%;
+    }
+    
+    .board-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .battle-grid {
+      display: grid;
+      grid-template-columns: 25px repeat(15, 30px);
+      grid-template-rows: 25px repeat(15, 30px);
+      background: #ffffff;
+      border: 2px solid var(--accent-color);
+      padding: 5px;
+      gap: 0;
+      box-shadow: 5px 5px 15px rgba(0,0,0,0.05);
+    }
+
+    .grid-label {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-family: 'Caveat', cursive;
+      font-weight: bold;
+      color: var(--accent-color);
+    }
+
+    .cell {
+      width: 30px;
+      height: 30px;
+      background: transparent;
+      border: 1px solid var(--grid-line);
+      cursor: crosshair;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    #enemyGrid .cell:hover {
+      background: rgba(0, 0, 128, 0.05);
+    }
+
+    .cell.ship { 
+      background: var(--accent-color); 
+      box-shadow: inset 0 0 8px rgba(0,0,0,0.4);
+      animation: slideIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+      position: relative;
+    }
+    
+    .cell.ship.single { border-radius: 12px; margin: 3px; width: 24px; height: 24px; }
+    
+    /* Horizontal ships */
+    .cell.ship.horizontal { margin-top: 4px; margin-bottom: 4px; height: 22px; width: 30px; }
+    .cell.ship.horizontal.left { border-radius: 11px 0 0 11px; margin-left: 4px; width: 26px; }
+    .cell.ship.horizontal.right { border-radius: 0 11px 11px 0; margin-right: 4px; width: 26px; }
+    .cell.ship.horizontal.mid { border-radius: 0; width: 30px; }
+
+    /* Vertical ships */
+    .cell.ship.vertical { margin-left: 4px; margin-right: 4px; width: 22px; height: 30px; }
+    .cell.ship.vertical.top { border-radius: 11px 11px 0 0; margin-top: 4px; height: 26px; }
+    .cell.ship.vertical.bottom { border-radius: 0 0 11px 11px; margin-bottom: 4px; height: 26px; }
+    .cell.ship.vertical.mid { border-radius: 0; height: 30px; }
+    
+    @keyframes explode {
+      0% { transform: scale(0.2) rotate(-45deg); opacity: 0; color: #ff9999; }
+      50% { transform: scale(1.5) rotate(10deg); opacity: 1; color: red; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; color: var(--danger); }
+    }
+    
+    .cell.hit::after { 
+      content: '❌'; 
+      font-size: 18px; 
+      color: var(--danger); 
+      font-family: Arial, sans-serif;
+      position: absolute;
+      top: 50%; left: 50%;
+      margin-top: -9px; margin-left: -9px;
+      animation: explode 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+    }
+    
+    @keyframes popIn {
+      0% { transform: translate(-50%, -50%) scale(0); opacity: 0; }
+      70% { transform: translate(-50%, -50%) scale(1.3); opacity: 1; }
+      100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+    }
+
+    .cell.miss::after { 
+      content: ''; 
+      width: 12px; height: 12px;
+      background: #333; 
+      border-radius: 50%;
+      position: absolute;
+      top: 50%; left: 50%;
+      box-shadow: inset 1px 1px 4px #000, 0 0 0 1px rgba(0,0,128,0.1);
+      animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+    }
+    
+    .cell.scout { background: rgba(243, 156, 18, 0.2); }
+    
+    @keyframes slideIn {
+      0% { opacity: 0; transform: scale(0.5); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    
+    .log-container {
+      flex: 1;
+      background: #fafafa;
+      border: 1px solid var(--grid-line);
+      border-radius: 4px;
+      padding: 10px;
+      overflow-y: auto;
+      font-family: 'Courier New', monospace;
+      font-size: 13px;
+      height: 250px;
+      color: var(--text-main);
+    }
+
+    .log-entry { margin-bottom: 6px; padding-bottom: 4px; border-bottom: 1px dashed #eee; }
+    .log-success { color: var(--success); font-weight: bold; }
+    .log-danger { color: var(--danger); font-weight: bold; }
+    .log-weather { color: #f39c12; font-style: italic; }
+    
+    .coords-inputs { display: none; }
+
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>Морской Бой</h1>
+  </header>
+
+  <div class="container">
+    
+    <div class="sidebar">
+      <div class="panel controls">
+        <h2>Управление</h2>
+        
+        <div class="control-group">
+          <div class="btn-row">
+            <button id="btnCreate">Создать с другом</button>
+            <button id="btnCreateBot" style="border-color: var(--success); color: var(--success);">ИГРАТЬ С ИИ</button>
+          </div>
+          <div style="display: flex; gap: 10px; margin-top: 10px;">
+            <input type="text" id="gameIdInput" placeholder="Game ID">
+            <button id="btnJoin" style="width: auto;">Войти</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <button id="btnPlaceFleet">Расставить Флот (Вручную)</button>
+          
+          <div id="placementControls" style="display:none; margin-top: 15px; border-top: 1px dashed var(--grid-line); padding-top: 15px;">
+            <h4 style="margin-bottom: 10px; color: var(--accent-color); font-family: 'Roboto'; font-weight: 500;">Арсенал (выберите корабль):</h4>
+            <button id="btnRotate" style="margin-bottom: 10px; font-size: 0.85rem; padding: 5px;">Поворот: ГОРИЗОНТАЛЬНО</button>
+            <div id="arsenal" style="display:flex; flex-direction:column; gap:5px;"></div>
+            <button id="btnConfirmPlacement" style="display:none; margin-top:10px; border-color: var(--success); color: var(--success);">ГОТОВО К БОЮ!</button>
+          </div>
+        </div>
+        
+        <div class="control-group">
+          <div class="coords-inputs">
+            <input type="number" id="fireX" value="7">
+            <input type="number" id="fireY" value="7">
+          </div>
+          <label style="color:var(--text-main); font-size: 0.9rem; font-weight: 500;">Снаряд:</label>
+          <select id="fireShell" style="margin-bottom: 10px; margin-top: 5px;">
+            <option value="HE">Обычный (Фугас)</option>
+            <option value="AP">Бронебойный (AP)</option>
+            <option value="SCOUT">Разведка (Дрон)</option>
+          </select>
+          <button id="btnFire" class="fire-btn">ОГОНЬ!</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Логи</h2>
+        <div id="log" class="log-container"></div>
+      </div>
+    </div>
+
+    <div class="main-content panel">
+      <div class="boards-container">
+        
+        <div class="board-wrapper">
+          <h3 style="color: var(--accent-color); margin-bottom: 10px; font-family: 'Caveat'; font-size: 1.5rem;">Мой Флот</h3>
+          <div id="myGrid" class="battle-grid"></div>
+        </div>
+
+        <div class="board-wrapper">
+          <h3 style="color: var(--danger); margin-bottom: 10px; font-family: 'Caveat'; font-size: 1.5rem;">Поле Врага</h3>
+          <div id="enemyGrid" class="battle-grid"></div>
+        </div>
+
+      </div>
+    </div>
+    
+  </div>
+
+  <script>
+    const socket = io('http://localhost:3005');
+    const logDiv = document.getElementById('log');
+    
+    let currentGameId = null;
+    let myPlayerId = null;
+
+    // Generate Grids
+    const myGridEl = document.getElementById('myGrid');
+    const enemyGridEl = document.getElementById('enemyGrid');
+    
+    // State
+    let placementMode = false;
+    let isHorizontal = true;
+    let selectedShipLen = null;
+    let selectedShipId = null;
+    
+    let myFleetToPlace = [
+      { id: 's1', len: 4, types: ['ENGINE', 'HULL', 'HULL', 'BRIDGE'] },
+      { id: 's2', len: 3, types: ['ENGINE', 'HULL', 'BRIDGE'] },
+      { id: 's3', len: 3, types: ['AMMO', 'HULL', 'BRIDGE'] },
+      { id: 's4', len: 2, types: ['AMMO', 'HULL'] },
+      { id: 's5', len: 2, types: ['ENGINE', 'HULL'] },
+      { id: 's6', len: 2, types: ['HULL', 'HULL'] }
+    ];
+    let placedShips = [];
+
+    const letters = ['А','Б','В','Г','Д','Е','Ж','З','И','К','Л','М','Н','О','П'];
+
+    function createGrid(gridEl, isEnemy) {
+      gridEl.innerHTML = '';
+      gridEl.appendChild(document.createElement('div'));
+      
+      for(let x=0; x<15; x++) {
+        const lbl = document.createElement('div');
+        lbl.className = 'grid-label';
+        lbl.innerText = x + 1;
+        gridEl.appendChild(lbl);
+      }
+
+      for(let y=0; y<15; y++) {
+        const lbl = document.createElement('div');
+        lbl.className = 'grid-label';
+        lbl.innerText = letters[y];
+        gridEl.appendChild(lbl);
+
+        for(let x=0; x<15; x++) {
+          const cell = document.createElement('div');
+          cell.className = 'cell';
+          const prefix = isEnemy ? 'en' : 'my';
+          cell.id = `${prefix}-${x}-${y}`;
+          
+          if (isEnemy) {
+            cell.onclick = () => {
+              if (!currentGameId) return alert('Сначала создайте игру!');
+              if (placementMode) return alert('Сначала завершите расстановку флота!');
+              document.getElementById('fireX').value = x;
+              document.getElementById('fireY').value = y;
+              document.getElementById('btnFire').click();
+            };
+          } else {
+            // Placement Logic for My Grid
+            cell.onmouseover = () => {
+              if (!placementMode || !selectedShipLen) return;
+              let isValid = true;
+              for(let i=0; i<selectedShipLen; i++) {
+                const hx = isHorizontal ? x + i : x;
+                const hy = isHorizontal ? y : y + i;
+                const hc = document.getElementById(`my-${hx}-${hy}`);
+                if (!hc || hx > 14 || hy > 14) { isValid = false; break; }
+                if (hc.classList.contains('ship')) { isValid = false; break; }
+              }
+              const color = isValid ? 'rgba(0, 242, 254, 0.3)' : 'rgba(255, 77, 77, 0.3)';
+              for(let i=0; i<selectedShipLen; i++) {
+                const hx = isHorizontal ? x + i : x;
+                const hy = isHorizontal ? y : y + i;
+                const hc = document.getElementById(`my-${hx}-${hy}`);
+                if (hc) hc.style.backgroundColor = color;
+              }
+            };
+
+            cell.onmouseout = () => {
+              if (!placementMode || !selectedShipLen) return;
+              for(let i=0; i<selectedShipLen; i++) {
+                const hx = isHorizontal ? x + i : x;
+                const hy = isHorizontal ? y : y + i;
+                const hc = document.getElementById(`my-${hx}-${hy}`);
+                if (hc) hc.style.backgroundColor = '';
+              }
+            };
+
+            cell.onclick = () => {
+              if (!placementMode || !selectedShipLen) return;
+              
+              let valid = true;
+              let coords = [];
+              for(let i=0; i<selectedShipLen; i++) {
+                const hx = isHorizontal ? x + i : x;
+                const hy = isHorizontal ? y : y + i;
+                if (hx > 14 || hy > 14) { valid = false; break; }
+                const hc = document.getElementById(`my-${hx}-${hy}`);
+                if (!hc || hc.classList.contains('ship')) { valid = false; break; }
+                coords.push({x: hx, y: hy});
+              }
+              
+              if (valid) {
+                const shipDef = myFleetToPlace.find(s => s.id === selectedShipId);
+                placedShips.push({ id: shipDef.id, coords, sectionTypes: shipDef.types });
+                myFleetToPlace = myFleetToPlace.filter(s => s.id !== selectedShipId);
+                
+                // Reset hover styles cleanly
+                for(let i=0; i<selectedShipLen; i++) {
+                  const hx = isHorizontal ? x + i : x;
+                  const hy = isHorizontal ? y : y + i;
+                  const hc = document.getElementById(`my-${hx}-${hy}`);
+                  if (hc) hc.style.backgroundColor = '';
+                }
+
+                selectedShipLen = null;
+                selectedShipId = null;
+                
+                renderMyFleet();
+                renderArsenal();
+              } else {
+                log('Здесь нельзя поставить корабль!', 'danger');
+              }
+            };
+          }
+          gridEl.appendChild(cell);
+        }
+      }
+    }
+
+    createGrid(myGridEl, false);
+    createGrid(enemyGridEl, true);
+
+    function renderArsenal() {
+      const ars = document.getElementById('arsenal');
+      ars.innerHTML = '';
+      myFleetToPlace.forEach(s => {
+        const btn = document.createElement('button');
+        btn.innerText = `Корабль (${s.len} кл.)`;
+        btn.style.textAlign = 'left';
+        btn.style.paddingLeft = '15px';
+        btn.onclick = () => {
+          selectedShipLen = s.len;
+          selectedShipId = s.id;
+          document.querySelectorAll('#arsenal button').forEach(b => b.style.background = '#fff');
+          btn.style.background = '#eef4fb';
+        };
+        ars.appendChild(btn);
+      });
+      if (myFleetToPlace.length === 0) {
+        document.getElementById('btnConfirmPlacement').style.display = 'block';
+      }
+    }
+
+    function renderMyFleet() {
+      document.querySelectorAll('#myGrid .cell').forEach(c => {
+         c.className = 'cell';
+         c.innerHTML = '';
+      });
+      
+      placedShips.forEach(ship => {
+        const isHoriz = ship.coords.length > 1 && ship.coords[0].y === ship.coords[1].y;
+        const isVert = ship.coords.length > 1 && ship.coords[0].x === ship.coords[1].x;
+        
+        ship.coords.forEach((c, index) => {
+           const cell = document.getElementById(`my-${c.x}-${c.y}`);
+           if(cell) {
+             cell.classList.add('ship');
+             if (ship.coords.length === 1) {
+                cell.classList.add('single');
+             } else if (isHoriz) {
+                cell.classList.add('horizontal');
+                if (index === 0) cell.classList.add('left');
+                else if (index === ship.coords.length - 1) cell.classList.add('right');
+                else cell.classList.add('mid');
+             } else if (isVert) {
+                cell.classList.add('vertical');
+                if (index === 0) cell.classList.add('top');
+                else if (index === ship.coords.length - 1) cell.classList.add('bottom');
+                else cell.classList.add('mid');
+             }
+           }
+        });
+      });
+    }
+
+    document.getElementById('btnRotate').onclick = () => {
+      isHorizontal = !isHorizontal;
+      document.getElementById('btnRotate').innerText = isHorizontal ? 'Поворот: ГОРИЗОНТАЛЬНО' : 'Поворот: ВЕРТИКАЛЬНО';
+    };
+
+    function log(msg, type = 'system') {
+      const time = new Date().toLocaleTimeString();
+      let cssClass = 'log-entry';
+      if(type === 'danger') cssClass += ' log-danger';
+      else if(type === 'weather') cssClass += ' log-weather';
+      
+      logDiv.innerHTML += `<div class="${cssClass}">[${time}] ${msg}</div>`;
+      logDiv.scrollTop = logDiv.scrollHeight;
+    }
+
+    socket.on('registered', (data) => {
+      myPlayerId = data.playerId;
+      log(`Командир ID: ${myPlayerId.substring(0,8)}`, 'system');
+    });
+
+    socket.on('gameCreated', (data) => {
+      currentGameId = data.gameId;
+      document.getElementById('gameIdInput').value = currentGameId;
+      log(`Игра создана: ${currentGameId}`);
+    });
+
+    socket.on('gameJoined', (data) => {
+      currentGameId = data.gameId;
+      log(`Вы присоединились: ${currentGameId}`);
+    });
+
+    socket.on('battleStarted', (data) => {
+      log(`>>> БИТВА НАЧАЛАСЬ! <<<`, 'log-danger');
+    });
+
+    socket.on('fireResult', (data) => {
+      const isMe = data.attackerId === myPlayerId;
+      const targetGridPrefix = isMe ? 'en' : 'my';
+      
+      const ax = data.actualCoords.x;
+      const ay = data.actualCoords.y;
+      const targetCell = document.getElementById(`${targetGridPrefix}-${ax}-${ay}`);
+      
+      const statusText = data.result.hit ? '<span class="log-danger">ПОПАДАНИЕ!</span>' : 'ПРОМАХ';
+      const shooter = isMe ? 'Вы' : 'Враг';
+      log(`${shooter} -> (${data.targetCoords.x}, ${data.targetCoords.y}): ${statusText}`, data.result.hit ? 'danger' : 'system');
+      
+      if (data.shellType === 'SCOUT') {
+         data.result.revealed.forEach(r => {
+            const rc = document.getElementById(`${targetGridPrefix}-${r.x}-${r.y}`);
+            if (rc) rc.classList.add('scout');
+         });
+      } else {
+         if (data.result.hit) {
+            if (targetCell) targetCell.classList.add('hit');
+         } else {
+            if (targetCell) targetCell.classList.add('miss');
+         }
+      }
+    });
+
+    socket.on('weatherChange', (data) => {
+      log(`Погода изменилась: ${data.weather}`, 'weather');
+    });
+
+    socket.on('gameOver', (data) => {
+      log(`ИГРА ОКОНЧЕНА. Победитель: ${data.winner}`, 'danger');
+      alert(`ИГРА ОКОНЧЕНА! Победитель: ${data.winner}`);
+    });
+
+    socket.on('error', (err) => log(`ОШИБКА: ${err}`, 'danger'));
+
+    document.getElementById('btnCreate').onclick = () => socket.emit('createGame');
+    document.getElementById('btnCreateBot').onclick = () => socket.emit('createBotGame');
+    
+    document.getElementById('btnJoin').onclick = () => {
+      const id = document.getElementById('gameIdInput').value;
+      if (id) socket.emit('joinGame', { gameId: id });
+    };
+
+    document.getElementById('btnPlaceFleet').onclick = () => {
+      if (!currentGameId) return alert('Сначала создайте игру!');
+      if (placedShips.length > 0) return alert('Флот уже расставляется!');
+      
+      placementMode = true;
+      document.getElementById('btnPlaceFleet').style.display = 'none';
+      document.getElementById('placementControls').style.display = 'block';
+      log('Режим расстановки флота. Выберите корабль из арсенала.', 'system');
+      renderArsenal();
+    };
+
+    document.getElementById('btnConfirmPlacement').onclick = () => {
+      socket.emit('placeFleet', { gameId: currentGameId, fleetData: placedShips });
+      log('Флот отправлен. Ожидание начала боя...', 'success');
+      document.getElementById('placementControls').style.display = 'none';
+      placementMode = false;
+    };
+
+    document.getElementById('btnFire').onclick = () => {
+      if (!currentGameId) return alert('Сначала создайте игру!');
+      if (placementMode) return alert('Сначала завершите расстановку флота!');
+      const x = parseInt(document.getElementById('fireX').value);
+      const y = parseInt(document.getElementById('fireY').value);
+      const shellType = document.getElementById('fireShell').value;
+      socket.emit('fire', { gameId: currentGameId, coords: {x, y}, shellType });
+    };
+  </script>
+</body>
+</html>
